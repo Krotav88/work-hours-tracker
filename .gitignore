@@ -24,14 +24,8 @@ pnpm-debug.log*
 coverage/
 .nyc_output/
 
-# SQLite
-*.db
-*.db-journal
-*.db-shm
-*.db-wal
-*.sqlite
-*.sqlite3
-server/data/
+# PHP
+api/vendor/
 
 # OS
 .DS_Store

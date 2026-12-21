@@ -1,125 +1,119 @@
 # Облік робочих годин
 
-Простий адаптивний вебдодаток для особистого обліку робочого часу та розрахунку заробітної плати. Mobile-first інтерфейс, зручний на смартфонах і десктопі.
+Адаптивний вебдодаток для обліку робочого часу та розрахунку зарплати.
+Працює на **звичайному shared-хостингу** (PHP 8.3 + MySQL). Інтерфейс — React SPA (дії без перезавантаження сторінки).
 
-## Стек (MVP)
+## Стек
 
 | Шар | Технології |
 | --- | --- |
 | Frontend | React + Vite + Tailwind CSS |
-| Backend | Node.js + Express (REST API, JWT) |
-| База даних | SQLite (`better-sqlite3`) |
+| Backend | PHP 8.1+ (REST API, JWT) |
+| База даних | MySQL |
 
-## Структура репозиторію
+## Структура
 
 ```
 /
-├── client/          # Vite + React + Tailwind
-├── server/          # Express + better-sqlite3 + JWT
-├── .gitignore
+├── client/          # React (розробка)
+├── api/             # PHP API (заливається на хост як /api)
+├── public/          # .htaccess для кореня сайту
 └── README.md
 ```
 
+## Локальна розробка
+
+1. Створи БД MySQL, наприклад `work_hours`.
+2. Налаштуй API:
+
+```bash
+cd api
+cp .env.example .env
+# заповни DB_* та JWT_SECRET, ADMIN_*
+```
+
+3. Запусти PHP і фронт (два термінали):
+
+```bash
+cd api && php -S localhost:3001 router.php
+cd client && npm install && npm run dev
+```
+
+Відкрий http://localhost:5173  
+Адмін береться з `ADMIN_LOGIN` / `ADMIN_PASSWORD` у `api/.env`.
+
+## Деплой на shared-хостинг (cPanel / FTP)
+
+### 1. База
+
+У панелі хостингу створи MySQL базу і користувача з правами на неї.
+Таблиці створяться **самі** при першому запиті до API.
+
+### 2. Збірка фронту (на своєму комп’ютері)
+
+```bash
+cd client
+npm install
+npm run build
+```
+
+### 3. Що залити в `public_html`
+
+| Звідки | Куди на хості |
+| --- | --- |
+| Вміст `client/dist/` (уже з `.htaccess`) | `public_html/` |
+| Папка `api/` цілком (без локального `.env`) | `public_html/api/` |
+
+### 4. Конфіг API на хості
+
+Скопіюй `api/.env.example` → `public_html/api/.env` і заповни:
+
+```env
+DB_HOST=localhost
+DB_PORT=3306
+DB_NAME=ім_я_бази
+DB_USER=користувач
+DB_PASS=пароль
+
+JWT_SECRET=довгий-випадковий-секрет
+ADMIN_LOGIN=admin
+ADMIN_PASSWORD=сильний-пароль
+```
+
+`DB_HOST` часто `localhost`, іноді хостинг дає окремий хост — дивись у панелі.
+
+### 5. Перевірка
+
+Відкрий свій домен. Має відкритись логін.
+API: `https://твій-домен/api/health` → `{"ok":true}`.
+
+Якщо `/api/...` віддає 404 — увімкни `mod_rewrite` / «Apache Rewrite» у панелі хостингу.
+
 ## Ролі
 
-- **Адміністратор** — створює облікові записи користувачів (логін + тимчасовий пароль) через адмін-панель.
-- **Користувач** — вхід за логіном/паролем; при першому вході з тимчасовим паролем обов’язкова зміна пароля; далі — дашборд з підсумками та календарем.
+- **Адмін** — створює користувачів, скидає паролі, видаляє акаунти.
+- **Користувач** — логін; при тимчасовому паролі обов’язкова зміна; далі календар і підсумки.
 
-## Основний функціонал
-
-- Підсумки за місяць: загальні години, ставка (грн/год) на місяць, заробіток.
-- Календар місяця з індикаторами відпрацьованих днів.
-- Логування часу за день (один запис: початок — кінець), редагування та видалення.
-- Валідація: час закінчення має бути пізніше часу початку.
-
-## Встановлення
-
-Потрібні Node.js 20+ (рекомендовано ≥20.19 або ≥22.12) та npm.
-
-```bash
-# Backend
-cd server
-cp .env.example .env   # відредагуйте значення за потреби
-npm install
-
-# Frontend
-cd ../client
-npm install
-```
-
-Локальний адмін за замовчуванням (після seed): логін `admin`, пароль `admin123` — змініть у `.env` перед продакшеном.
-
-### Змінні середовища (`server/.env`)
-
-| Змінна | Опис |
-| --- | --- |
-| `PORT` | Порт API (наприклад, `3001`) |
-| `JWT_SECRET` | Секрет для підпису JWT |
-| `ADMIN_LOGIN` | Логін початкового адміністратора (seed) |
-| `ADMIN_PASSWORD` | Пароль початкового адміністратора (seed) |
-| `DATABASE_PATH` | Шлях до SQLite-файлу (за замовчуванням `./data/app.db`) |
-
-Файл бази даних зберігається в `server/data/` і не потрапляє в git.
-
-## Запуск
-
-У двох терміналах:
-
-```bash
-# API
-cd server
-npm run dev
-
-# UI (Vite proxy → API)
-cd client
-npm run dev
-```
-
-Відкрийте адресу, яку покаже Vite (зазвичай `http://localhost:5173`).
-
-### Production (орієнтовно)
-
-```bash
-cd client && npm run build
-cd ../server && npm start
-```
-
-(Сервер може роздавати зібраний `client/dist` або фронт деплоїться окремо — уточнюється при реалізації.)
-
-## API (огляд)
+## API
 
 | Метод | Шлях | Опис |
 | --- | --- | --- |
-| `POST` | `/api/login` | Авторизація → JWT + дані користувача |
+| `POST` | `/api/login` | Авторизація → JWT |
 | `GET` | `/api/me` | Поточний користувач |
-| `POST` | `/api/change-password` | Зміна пароля (скидає `must_change_password`) |
-| `GET` | `/api/month/:month` | Записи та ставка за місяць (`YYYY-MM`) |
-| `POST` | `/api/logs` | Створення / оновлення запису за день |
-| `DELETE` | `/api/logs/:date` | Видалення запису за день (`YYYY-MM-DD`) |
-| `POST` | `/api/settings/rate` | Ставка години для місяця |
-| `GET` | `/api/admin/users` | Список користувачів (admin) |
-| `POST` | `/api/admin/users` | Створення користувача (admin) |
-| `POST` | `/api/admin/users/:id/reset-password` | Скидання пароля (тимчасовий + `must_change_password`) |
-| `DELETE` | `/api/admin/users/:id` | Видалення користувача та його даних (не себе) |
+| `POST` | `/api/change-password` | Зміна пароля |
+| `GET` | `/api/month/:month` | Записи та ставка (`YYYY-MM`) |
+| `POST` | `/api/logs` | Створити / оновити день |
+| `DELETE` | `/api/logs/:date` | Видалити день |
+| `POST` | `/api/settings/rate` | Ставка за місяць |
+| `GET` | `/api/admin/users` | Список користувачів |
+| `POST` | `/api/admin/users` | Створити користувача |
+| `POST` | `/api/admin/users/:id/reset-password` | Скинути пароль |
+| `DELETE` | `/api/admin/users/:id` | Видалити користувача |
 
-Захищені ендпоінти очікують заголовок `Authorization: Bearer <token>`.
+Захищені запити: `Authorization: Bearer <token>`.
 
-## Модель даних (SQLite)
+## Оновлення на хості
 
-- **users** — `id`, `login` (UNIQUE), `password_hash`, `role` (`admin` / `user`), `must_change_password`, `default_hourly_rate`
-- **work_logs** — `id`, `user_id`, `work_date`, `start_time`, `end_time`, `duration_minutes`; UNIQUE `(user_id, work_date)`
-- **monthly_settings** — `id`, `user_id`, `month` (`YYYY-MM`), `hourly_rate`; UNIQUE `(user_id, month)`
-
-## Скрипти
-
-| Каталог | Скрипт | Призначення |
-| --- | --- | --- |
-| `server` | `npm run dev` | API у режимі розробки |
-| `server` | `npm start` | API у production |
-| `client` | `npm run dev` | Dev-сервер Vite |
-| `client` | `npm run build` | Збірка фронтенду |
-| `client` | `npm run preview` | Перегляд збірки |
-
-## Ліцензія
-
-Приватний проєкт / за домовленістю з замовником.
+1. `cd client && npm run build`
+2. Залий нові файли з `client/dist/` (замінити)
+3. Залий оновлену папку `api/` (`.env` на хості не затирай)
