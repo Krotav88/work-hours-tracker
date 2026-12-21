@@ -99,6 +99,8 @@ cd ../server && npm start
 | `POST` | `/api/settings/rate` | Ставка години для місяця |
 | `GET` | `/api/admin/users` | Список користувачів (admin) |
 | `POST` | `/api/admin/users` | Створення користувача (admin) |
+| `POST` | `/api/admin/users/:id/reset-password` | Скидання пароля (тимчасовий + `must_change_password`) |
+| `DELETE` | `/api/admin/users/:id` | Видалення користувача та його даних (не себе) |
 
 Захищені ендпоінти очікують заголовок `Authorization: Bearer <token>`.
 

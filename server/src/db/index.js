@@ -28,17 +28,26 @@ export function createDb() {
 function seedAdmin(db) {
   const login = process.env.ADMIN_LOGIN || 'admin';
   const password = process.env.ADMIN_PASSWORD || 'admin123';
-
-  const existing = db.prepare('SELECT id FROM users WHERE login = ?').get(login);
-  if (existing) return;
-
   const passwordHash = bcrypt.hashSync(password, 10);
-  db.prepare(
-    `INSERT INTO users (login, password_hash, role, must_change_password, default_hourly_rate)
-     VALUES (?, ?, 'admin', 0, 0)`
-  ).run(login, passwordHash);
 
-  console.log(`Seeded admin user: ${login}`);
+  const existing = db.prepare('SELECT * FROM users WHERE login = ?').get(login);
+
+  if (!existing) {
+    db.prepare(
+      `INSERT INTO users (login, password_hash, role, must_change_password, default_hourly_rate)
+       VALUES (?, ?, 'admin', 0, 0)`
+    ).run(login, passwordHash);
+    console.log(`Seeded admin user: ${login}`);
+    return;
+  }
+
+  // Keep bootstrap admin password in sync with server/.env
+  if (!bcrypt.compareSync(password, existing.password_hash)) {
+    db.prepare(
+      'UPDATE users SET password_hash = ?, must_change_password = 0 WHERE id = ?'
+    ).run(passwordHash, existing.id);
+    console.log(`Updated admin password from .env for: ${login}`);
+  }
 }
 
 export function publicUser(row) {
