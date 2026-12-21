@@ -1,0 +1,35 @@
+@import "tailwindcss";
+
+:root {
+  --bg: #f3f6f8;
+  --surface: #ffffff;
+  --ink: #1a2b33;
+  --muted: #5c717c;
+  --line: #d7e0e6;
+  --accent: #0f766e;
+  --accent-soft: #ccfbf1;
+  --danger: #b91c1c;
+  --today: #0ea5e9;
+}
+
+html,
+body,
+#root {
+  min-height: 100%;
+}
+
+body {
+  margin: 0;
+  font-family: "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+  color: var(--ink);
+  background:
+    radial-gradient(ellipse 120% 80% at 0% 0%, #e0f2fe 0%, transparent 55%),
+    radial-gradient(ellipse 100% 70% at 100% 0%, #ccfbf1 0%, transparent 50%),
+    var(--bg);
+  -webkit-font-smoothing: antialiased;
+}
+
+button,
+input {
+  font: inherit;
+}
