@@ -45,7 +45,7 @@ export default function LogForm({
       />
       <form
         onSubmit={handleSave}
-        className="relative z-10 w-full max-w-md rounded-t-2xl bg-white p-5 shadow-xl sm:rounded-2xl"
+        className="relative z-10 w-full max-w-md overflow-hidden rounded-t-2xl bg-white p-5 shadow-xl sm:rounded-2xl"
       >
         <div className="mb-4 flex items-start justify-between gap-3">
           <div>
@@ -61,26 +61,32 @@ export default function LogForm({
           </button>
         </div>
 
-        <label className="mb-3 block">
+        <label className="mb-3 block min-w-0">
           <span className="mb-1 block text-sm font-medium">Почав працювати</span>
-          <input
-            type="time"
-            value={startTime}
-            onChange={(e) => setStartTime(e.target.value)}
-            required
-            className="min-h-12 w-full rounded-xl border border-[var(--line)] bg-[var(--bg)] px-3"
-          />
+          <div className="relative min-w-0">
+            <input
+              type="time"
+              value={startTime}
+              onChange={(e) => setStartTime(e.target.value)}
+              required
+              className="min-h-12 w-full rounded-xl border border-[var(--line)] bg-[var(--bg)] py-2 pl-3 pr-10"
+            />
+            <ClockIcon />
+          </div>
         </label>
 
-        <label className="mb-3 block">
+        <label className="mb-3 block min-w-0">
           <span className="mb-1 block text-sm font-medium">Закінчив працювати</span>
-          <input
-            type="time"
-            value={endTime}
-            onChange={(e) => setEndTime(e.target.value)}
-            required
-            className="min-h-12 w-full rounded-xl border border-[var(--line)] bg-[var(--bg)] px-3"
-          />
+          <div className="relative min-w-0">
+            <input
+              type="time"
+              value={endTime}
+              onChange={(e) => setEndTime(e.target.value)}
+              required
+              className="min-h-12 w-full rounded-xl border border-[var(--line)] bg-[var(--bg)] py-2 pl-3 pr-10"
+            />
+            <ClockIcon />
+          </div>
         </label>
 
         <p className="mb-4 text-sm text-[var(--muted)]">
@@ -117,5 +123,25 @@ export default function LogForm({
         </div>
       </form>
     </div>
+  );
+}
+
+function ClockIcon() {
+  return (
+    <svg
+      className="pointer-events-none absolute right-3 top-1/2 h-5 w-5 -translate-y-1/2 text-[var(--muted)]"
+      viewBox="0 0 24 24"
+      fill="none"
+      aria-hidden="true"
+    >
+      <circle cx="12" cy="12" r="8.25" stroke="currentColor" strokeWidth="1.75" />
+      <path
+        d="M12 8v4.2l2.6 1.6"
+        stroke="currentColor"
+        strokeWidth="1.75"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
   );
 }

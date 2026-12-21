@@ -20,8 +20,14 @@ final class Database
         $name = Env::get('DB_NAME', 'work_hours');
         $user = Env::get('DB_USER', 'root');
         $pass = Env::get('DB_PASS', '');
+        $socket = Env::get('DB_SOCKET');
 
-        $dsn = "mysql:host={$host};port={$port};dbname={$name};charset=utf8mb4";
+        // MAMP / local MySQL often expose a Unix socket instead of TCP
+        if ($socket) {
+            $dsn = "mysql:unix_socket={$socket};dbname={$name};charset=utf8mb4";
+        } else {
+            $dsn = "mysql:host={$host};port={$port};dbname={$name};charset=utf8mb4";
+        }
 
         try {
             self::$pdo = new PDO($dsn, $user, $pass, [
