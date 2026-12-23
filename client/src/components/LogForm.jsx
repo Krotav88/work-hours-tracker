@@ -27,7 +27,6 @@ export default function LogForm({
   }, [date, initial]);
 
   const minutes = durationFromTimes(startTime, endTime);
-  const overnight = Boolean(minutes && endTime < startTime);
   const nightShift = Boolean(minutes && isNightShift(startTime));
   const shiftMinutes = nightShift
     ? nightMinutesFromTimes(startTime, endTime)
@@ -37,9 +36,14 @@ export default function LogForm({
     : 0;
   const nightPreset = startTime === '20:00' && endTime === '08:00';
 
-  function applyNightShift() {
-    setStartTime('20:00');
-    setEndTime('08:00');
+  function toggleNightShift() {
+    if (nightPreset) {
+      setStartTime('08:00');
+      setEndTime('20:00');
+    } else {
+      setStartTime('20:00');
+      setEndTime('08:00');
+    }
     setError('');
   }
 
@@ -113,7 +117,7 @@ export default function LogForm({
 
         <button
           type="button"
-          onClick={applyNightShift}
+          onClick={toggleNightShift}
           aria-pressed={nightPreset}
           className={`mb-4 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border px-4 text-sm font-medium transition ${
             nightPreset
@@ -125,16 +129,6 @@ export default function LogForm({
           Нічна зміна 20:00–08:00
         </button>
 
-        {overnight && (
-          <p className="mb-2 text-sm text-[var(--muted)]">
-            Зміна переходить через північ і записується на цю дату.
-          </p>
-        )}
-        {nightShift && (
-          <p className="mb-2 text-sm text-[var(--muted)]">
-            Нічна зміна: початок з 20:00, застосовується нічний коефіцієнт.
-          </p>
-        )}
         <p className="mb-1 text-sm text-[var(--muted)]">
           Тривалість:{' '}
           <span className="font-medium text-[var(--ink)]">
