@@ -27,13 +27,21 @@ export default function LogForm({
   }, [date, initial]);
 
   const minutes = durationFromTimes(startTime, endTime);
-  const nightMinutes = minutes ? nightMinutesFromTimes(startTime, endTime) : 0;
-  const dayMinutes = minutes ? minutes - nightMinutes : 0;
   const overnight = Boolean(minutes && endTime < startTime);
   const nightShift = Boolean(minutes && isNightShift(startTime));
+  const shiftMinutes = nightShift
+    ? nightMinutesFromTimes(startTime, endTime)
+    : minutes;
   const overtimeMinutes = minutes
     ? Math.max(0, minutes - Math.round(Number(shiftNormHours) * 60))
     : 0;
+  const nightPreset = startTime === '20:00' && endTime === '08:00';
+
+  function applyNightShift() {
+    setStartTime('20:00');
+    setEndTime('08:00');
+    setError('');
+  }
 
   async function handleSave(e) {
     e.preventDefault();
@@ -76,7 +84,7 @@ export default function LogForm({
         </div>
 
         <label className="mb-3 block min-w-0">
-          <span className="mb-1 block text-sm font-medium">Почав працювати</span>
+          <span className="mb-1 block text-sm font-medium">Початок роботи</span>
           <div className="relative min-w-0">
             <input
               type="time"
@@ -90,7 +98,7 @@ export default function LogForm({
         </label>
 
         <label className="mb-3 block min-w-0">
-          <span className="mb-1 block text-sm font-medium">Закінчив працювати</span>
+          <span className="mb-1 block text-sm font-medium">Закінчення роботи</span>
           <div className="relative min-w-0">
             <input
               type="time"
@@ -102,6 +110,20 @@ export default function LogForm({
             <ClockIcon />
           </div>
         </label>
+
+        <button
+          type="button"
+          onClick={applyNightShift}
+          aria-pressed={nightPreset}
+          className={`mb-4 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border px-4 text-sm font-medium transition ${
+            nightPreset
+              ? 'border-indigo-200 bg-indigo-50 text-indigo-800'
+              : 'border-[var(--line)] bg-[var(--bg)] text-[var(--ink)] hover:border-indigo-200 hover:bg-indigo-50'
+          }`}
+        >
+          <MoonIcon />
+          Нічна зміна 20:00–08:00
+        </button>
 
         {overnight && (
           <p className="mb-2 text-sm text-[var(--muted)]">
@@ -120,15 +142,9 @@ export default function LogForm({
           </span>
         </p>
         <p className="mb-1 text-sm text-[var(--muted)]">
-          Денні години:{' '}
+          {nightShift ? 'Нічні години:' : 'Денні години:'}{' '}
           <span className="font-medium text-[var(--ink)]">
-            {minutes ? formatDuration(dayMinutes) : '—'}
-          </span>
-        </p>
-        <p className="mb-1 text-sm text-[var(--muted)]">
-          Нічні години (початок з 20:00):{' '}
-          <span className="font-medium text-[var(--ink)]">
-            {minutes ? formatDuration(nightMinutes) : '—'}
+            {minutes ? formatDuration(shiftMinutes) : '—'}
           </span>
         </p>
         <p className="mb-4 text-sm text-[var(--muted)]">
@@ -165,6 +181,25 @@ export default function LogForm({
         </div>
       </form>
     </div>
+  );
+}
+
+function MoonIcon() {
+  return (
+    <svg className="h-5 w-5 shrink-0" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <path
+        d="M15.2 3.6A8.4 8.4 0 1 0 20.4 14 6.7 6.7 0 0 1 15.2 3.6Z"
+        stroke="currentColor"
+        strokeWidth="1.75"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M17.6 6.1h.01M19.3 8.4h.01"
+        stroke="currentColor"
+        strokeWidth="2.2"
+        strokeLinecap="round"
+      />
+    </svg>
   );
 }
 
