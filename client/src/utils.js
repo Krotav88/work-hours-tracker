@@ -43,6 +43,12 @@ export function formatDuration(minutes) {
   return `${hours} год ${String(mins).padStart(2, '0')} хв`;
 }
 
+export function formatCompactHours(minutes) {
+  const hours = Math.floor(minutes / 60);
+  const mins = minutes % 60;
+  return `${hours}:${String(mins).padStart(2, '0')}`;
+}
+
 export function durationFromTimes(startTime, endTime) {
   if (!startTime || !endTime) return null;
   const [sh, sm] = startTime.split(':').map(Number);
