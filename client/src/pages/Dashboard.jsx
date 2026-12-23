@@ -18,6 +18,7 @@ export default function Dashboard() {
   const [rateInput, setRateInput] = useState('');
   const [normInput, setNormInput] = useState('8');
   const [overtimeRateInput, setOvertimeRateInput] = useState('0');
+  const [nightRateInput, setNightRateInput] = useState('0');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [selectedDate, setSelectedDate] = useState(null);
@@ -36,6 +37,7 @@ export default function Dashboard() {
       setRateInput(String(next.hourlyRate ?? 0));
       setNormInput(String(next.shiftNormHours ?? 8));
       setOvertimeRateInput(String(next.overtimeRate ?? 0));
+      setNightRateInput(String(next.nightRate ?? 0));
     } catch (err) {
       setError(err.message);
     } finally {
@@ -78,6 +80,7 @@ export default function Dashboard() {
     const hourlyRate = Number(rateInput);
     const shiftNormHours = Number(normInput);
     const overtimeRate = Number(overtimeRateInput);
+    const nightRate = Number(nightRateInput);
     if (!Number.isFinite(hourlyRate) || hourlyRate < 0) {
       setError('Невірна вартість години');
       return;
@@ -90,11 +93,15 @@ export default function Dashboard() {
       setError('Невірна доплата за понаднормові');
       return;
     }
+    if (!Number.isFinite(nightRate) || nightRate < 0) {
+      setError('Невірна доплата за нічну зміну');
+      return;
+    }
     setError('');
     try {
       await api('/api/settings/rate', {
         method: 'POST',
-        body: JSON.stringify({ month, hourlyRate, shiftNormHours, overtimeRate }),
+        body: JSON.stringify({ month, hourlyRate, shiftNormHours, overtimeRate, nightRate }),
       });
       await load();
       await loadRange();
@@ -133,7 +140,6 @@ export default function Dashboard() {
   }
 
   const selectedLog = selectedDate ? logsByDate[selectedDate] : null;
-  const overtime = data?.totals?.overtime;
 
   return (
     <Layout>
@@ -162,25 +168,7 @@ export default function Dashboard() {
           <p className="text-sm text-[var(--muted)]">Завантаження…</p>
         ) : (
           <div className="space-y-4">
-            <div>
-              <p className="text-sm text-[var(--muted)]">Загальна кількість годин</p>
-              <p className="text-lg font-semibold">
-                {data?.totals?.label || '0 год 00 хв'}
-                <span className="ml-2 text-sm font-normal text-[var(--muted)]">
-                  ({Number(data?.totals?.decimal || 0).toFixed(2)} год)
-                </span>
-              </p>
-            </div>
-
-            <div>
-              <p className="text-sm text-[var(--muted)]">Понаднормово</p>
-              <p className="text-lg font-semibold">
-                {overtime?.label || '0 год 00 хв'}
-                <span className="ml-2 text-sm font-normal text-[var(--muted)]">
-                  ({Number(overtime?.decimal || 0).toFixed(2)} год)
-                </span>
-              </p>
-            </div>
+            <HoursBreakdown totals={data?.totals} totalLabel="Загальна кількість годин" />
 
             <label className="block">
               <span className="mb-1 block text-sm font-medium">Вартість години (грн)</span>
@@ -222,6 +210,19 @@ export default function Dashboard() {
               />
             </label>
 
+            <label className="block">
+              <span className="mb-1 block text-sm font-medium">Доплата за нічну зміну (грн/год)</span>
+              <input
+                type="number"
+                min="0"
+                step="0.01"
+                value={nightRateInput}
+                onChange={(e) => setNightRateInput(e.target.value)}
+                onBlur={saveSettings}
+                className="min-h-12 w-full rounded-xl border border-[var(--line)] bg-[var(--bg)] px-3"
+              />
+            </label>
+
             <button
               type="button"
               onClick={saveSettings}
@@ -238,6 +239,11 @@ export default function Dashboard() {
               {(data?.totals?.overtimePay || 0) > 0 && (
                 <p className="mt-1 text-sm text-[var(--muted)]">
                   з них доплата за понаднормові: {formatMoney(data.totals.overtimePay)} грн
+                </p>
+              )}
+              {(data?.totals?.nightPay || 0) > 0 && (
+                <p className="mt-1 text-sm text-[var(--muted)]">
+                  з них доплата за нічні години: {formatMoney(data.totals.nightPay)} грн
                 </p>
               )}
             </div>
@@ -284,24 +290,7 @@ export default function Dashboard() {
           <p className="mt-4 text-sm text-[var(--muted)]">Завантаження…</p>
         ) : (
           <div className="mt-4 space-y-3">
-            <div>
-              <p className="text-sm text-[var(--muted)]">Години за період</p>
-              <p className="text-lg font-semibold">
-                {range?.totals?.label || '0 год 00 хв'}
-                <span className="ml-2 text-sm font-normal text-[var(--muted)]">
-                  ({Number(range?.totals?.decimal || 0).toFixed(2)} год)
-                </span>
-              </p>
-            </div>
-            <div>
-              <p className="text-sm text-[var(--muted)]">Понаднормово за період</p>
-              <p className="text-lg font-semibold">
-                {range?.totals?.overtime?.label || '0 год 00 хв'}
-                <span className="ml-2 text-sm font-normal text-[var(--muted)]">
-                  ({Number(range?.totals?.overtime?.decimal || 0).toFixed(2)} год)
-                </span>
-              </p>
-            </div>
+            <HoursBreakdown totals={range?.totals} totalLabel="Години за період" />
             <div>
               <p className="text-sm text-[var(--muted)]">Заробіток за період</p>
               <p className="text-3xl font-bold tracking-tight text-[var(--accent)]">
@@ -330,6 +319,31 @@ export default function Dashboard() {
         />
       )}
     </Layout>
+  );
+}
+
+function HoursBreakdown({ totals, totalLabel }) {
+  const rows = [
+    { label: totalLabel, parts: totals },
+    { label: 'Денні години', parts: totals?.day },
+    { label: 'Понаднормові', parts: totals?.overtime },
+    { label: 'Нічні години (початок з 20:00)', parts: totals?.night },
+  ];
+
+  return (
+    <div className="space-y-3">
+      {rows.map((row) => (
+        <div key={row.label}>
+          <p className="text-sm text-[var(--muted)]">{row.label}</p>
+          <p className="text-lg font-semibold">
+            {row.parts?.label || '0 год 00 хв'}
+            <span className="ml-2 text-sm font-normal text-[var(--muted)]">
+              ({Number(row.parts?.decimal || 0).toFixed(2)} год)
+            </span>
+          </p>
+        </div>
+      ))}
+    </div>
   );
 }
 

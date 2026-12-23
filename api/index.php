@@ -7,6 +7,7 @@ use App\Database;
 use App\Env;
 use App\Response;
 use App\Router;
+use App\Summary;
 use App\Time;
 
 require __DIR__ . '/autoload.php';
@@ -103,7 +104,7 @@ try {
         $logs = $logsStmt->fetchAll();
 
         $rateStmt = $pdo->prepare(
-            'SELECT hourly_rate, shift_norm_hours, overtime_rate
+            'SELECT hourly_rate, shift_norm_hours, overtime_rate, night_rate
              FROM monthly_settings WHERE user_id = ? AND month = ?'
         );
         $rateStmt->execute([$auth['user']['id'], $month]);
@@ -113,34 +114,25 @@ try {
             : (float) $auth['user']['defaultHourlyRate'];
         $shiftNormHours = $rateRow ? (float) $rateRow['shift_norm_hours'] : 8.0;
         $overtimeRate = $rateRow ? (float) $rateRow['overtime_rate'] : 0.0;
+        $nightRate = $rateRow ? (float) $rateRow['night_rate'] : 0.0;
 
-        $totalMinutes = 0;
-        $overtimeTotal = 0;
-        foreach ($logs as &$log) {
-            $log['id'] = (int) $log['id'];
-            $log['durationMinutes'] = (int) $log['durationMinutes'];
-            $log['overtimeMinutes'] = Time::overtimeMinutes($log['durationMinutes'], $shiftNormHours);
-            $totalMinutes += $log['durationMinutes'];
-            $overtimeTotal += $log['overtimeMinutes'];
-        }
-        unset($log);
-
-        $totals = Time::formatHoursParts($totalMinutes);
-        $overtime = Time::formatHoursParts($overtimeTotal);
-        $basePay = $totals['decimal'] * $hourlyRate;
-        $overtimePay = $overtime['decimal'] * $overtimeRate;
-        $totals['overtime'] = $overtime;
-        $totals['basePay'] = round($basePay, 2);
-        $totals['overtimePay'] = round($overtimePay, 2);
-        $totals['earnings'] = round($basePay + $overtimePay, 2);
+        $summary = Summary::fromLogs($logs, static function () use ($hourlyRate, $shiftNormHours, $overtimeRate, $nightRate) {
+            return [
+                'hourlyRate' => $hourlyRate,
+                'shiftNormHours' => $shiftNormHours,
+                'overtimeRate' => $overtimeRate,
+                'nightRate' => $nightRate,
+            ];
+        });
 
         Response::json([
             'month' => $month,
             'hourlyRate' => $hourlyRate,
             'shiftNormHours' => $shiftNormHours,
             'overtimeRate' => $overtimeRate,
-            'logs' => $logs,
-            'totals' => $totals,
+            'nightRate' => $nightRate,
+            'logs' => $summary['logs'],
+            'totals' => $summary['totals'],
         ]);
     }
 
@@ -167,20 +159,15 @@ try {
 
         $settingsCache = [];
         $settingsStmt = $pdo->prepare(
-            'SELECT hourly_rate, shift_norm_hours, overtime_rate
+            'SELECT hourly_rate, shift_norm_hours, overtime_rate, night_rate
              FROM monthly_settings WHERE user_id = ? AND month = ?'
         );
 
-        $totalMinutes = 0;
-        $overtimeTotal = 0;
-        $basePay = 0.0;
-        $overtimePay = 0.0;
-
-        foreach ($logs as &$log) {
-            $log['id'] = (int) $log['id'];
-            $log['durationMinutes'] = (int) $log['durationMinutes'];
-            $monthKey = substr($log['workDate'], 0, 7);
-
+        $summary = Summary::fromLogs($logs, static function (string $monthKey) use (
+            &$settingsCache,
+            $settingsStmt,
+            $auth
+        ) {
             if (!isset($settingsCache[$monthKey])) {
                 $settingsStmt->execute([$auth['user']['id'], $monthKey]);
                 $rateRow = $settingsStmt->fetch();
@@ -190,31 +177,17 @@ try {
                         : (float) $auth['user']['defaultHourlyRate'],
                     'shiftNormHours' => $rateRow ? (float) $rateRow['shift_norm_hours'] : 8.0,
                     'overtimeRate' => $rateRow ? (float) $rateRow['overtime_rate'] : 0.0,
+                    'nightRate' => $rateRow ? (float) $rateRow['night_rate'] : 0.0,
                 ];
             }
-
-            $settings = $settingsCache[$monthKey];
-            $otMinutes = Time::overtimeMinutes($log['durationMinutes'], $settings['shiftNormHours']);
-            $log['overtimeMinutes'] = $otMinutes;
-            $totalMinutes += $log['durationMinutes'];
-            $overtimeTotal += $otMinutes;
-            $basePay += ($log['durationMinutes'] / 60) * $settings['hourlyRate'];
-            $overtimePay += ($otMinutes / 60) * $settings['overtimeRate'];
-        }
-        unset($log);
-
-        $totals = Time::formatHoursParts($totalMinutes);
-        $overtime = Time::formatHoursParts($overtimeTotal);
-        $totals['overtime'] = $overtime;
-        $totals['basePay'] = round($basePay, 2);
-        $totals['overtimePay'] = round($overtimePay, 2);
-        $totals['earnings'] = round($basePay + $overtimePay, 2);
+            return $settingsCache[$monthKey];
+        });
 
         Response::json([
             'from' => $from,
             'to' => $to,
-            'logs' => $logs,
-            'totals' => $totals,
+            'logs' => $summary['logs'],
+            'totals' => $summary['totals'],
         ]);
     }
 
@@ -233,7 +206,7 @@ try {
 
         $minutes = Time::durationMinutes($startTime, $endTime);
         if ($minutes <= 0) {
-            Response::error('Час закінчення має бути пізніше часу початку');
+            Response::error('Початок і кінець зміни не можуть збігатися');
         }
 
         $upsert = $pdo->prepare(
@@ -279,6 +252,7 @@ try {
         $hourlyRate = $body['hourlyRate'] ?? null;
         $shiftNormHours = $body['shiftNormHours'] ?? 8;
         $overtimeRate = $body['overtimeRate'] ?? 0;
+        $nightRate = $body['nightRate'] ?? 0;
         if (!Time::isValidMonth($month)) {
             Response::error('Невірний формат місяця (YYYY-MM)');
         }
@@ -291,23 +265,29 @@ try {
         if (!is_numeric($overtimeRate) || (float) $overtimeRate < 0) {
             Response::error('Невірна доплата за понаднормові');
         }
+        if (!is_numeric($nightRate) || (float) $nightRate < 0) {
+            Response::error('Невірна доплата за нічну зміну');
+        }
         $rate = (float) $hourlyRate;
         $norm = round((float) $shiftNormHours, 2);
         $otRate = (float) $overtimeRate;
+        $nRate = (float) $nightRate;
         $upsert = $pdo->prepare(
-            'INSERT INTO monthly_settings (user_id, month, hourly_rate, shift_norm_hours, overtime_rate)
-             VALUES (?, ?, ?, ?, ?)
+            'INSERT INTO monthly_settings (user_id, month, hourly_rate, shift_norm_hours, overtime_rate, night_rate)
+             VALUES (?, ?, ?, ?, ?, ?)
              ON DUPLICATE KEY UPDATE
                hourly_rate = VALUES(hourly_rate),
                shift_norm_hours = VALUES(shift_norm_hours),
-               overtime_rate = VALUES(overtime_rate)'
+               overtime_rate = VALUES(overtime_rate),
+               night_rate = VALUES(night_rate)'
         );
-        $upsert->execute([$auth['user']['id'], $month, $rate, $norm, $otRate]);
+        $upsert->execute([$auth['user']['id'], $month, $rate, $norm, $otRate, $nRate]);
         Response::json([
             'month' => $month,
             'hourlyRate' => $rate,
             'shiftNormHours' => $norm,
             'overtimeRate' => $otRate,
+            'nightRate' => $nRate,
         ]);
     }
 

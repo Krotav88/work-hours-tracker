@@ -47,9 +47,21 @@ export function durationFromTimes(startTime, endTime) {
   if (!startTime || !endTime) return null;
   const [sh, sm] = startTime.split(':').map(Number);
   const [eh, em] = endTime.split(':').map(Number);
-  const minutes = eh * 60 + em - (sh * 60 + sm);
-  if (minutes <= 0) return null;
-  return minutes;
+  const start = sh * 60 + sm;
+  const end = eh * 60 + em;
+  if (end === start) return null;
+  return end < start ? 24 * 60 - start + end : end - start;
+}
+
+export function isNightShift(startTime) {
+  if (!startTime) return false;
+  const [sh, sm] = startTime.split(':').map(Number);
+  return sh * 60 + sm >= 20 * 60;
+}
+
+export function nightMinutesFromTimes(startTime, endTime) {
+  if (!isNightShift(startTime)) return 0;
+  return durationFromTimes(startTime, endTime) || 0;
 }
 
 export function buildCalendarDays(month) {

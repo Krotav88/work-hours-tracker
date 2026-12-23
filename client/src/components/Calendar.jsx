@@ -30,7 +30,7 @@ export default function Calendar({ month, logsByDate, onSelectDate }) {
               key={cell.date}
               type="button"
               onClick={() => onSelectDate(cell.date)}
-              className={`min-h-16 rounded-xl border p-1.5 text-left transition ${
+              className={`min-h-20 rounded-xl border p-1.5 text-left transition ${
                 log
                   ? 'border-teal-200 bg-[var(--accent-soft)]'
                   : 'border-transparent bg-[var(--bg)] hover:border-[var(--line)]'
@@ -43,6 +43,11 @@ export default function Calendar({ month, logsByDate, onSelectDate }) {
                   {log.overtimeMinutes > 0 && (
                     <span className="mt-0.5 block text-amber-700">
                       +{formatDuration(log.overtimeMinutes)}
+                    </span>
+                  )}
+                  {log.nightMinutes > 0 && (
+                    <span className="mt-0.5 block text-[var(--muted)]">
+                      ніч {formatDuration(log.nightMinutes)}
                     </span>
                   )}
                 </span>

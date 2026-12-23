@@ -25,6 +25,7 @@ CREATE TABLE IF NOT EXISTS monthly_settings (
   hourly_rate DECIMAL(12, 2) NOT NULL,
   shift_norm_hours DECIMAL(5, 2) NOT NULL DEFAULT 8.00,
   overtime_rate DECIMAL(12, 2) NOT NULL DEFAULT 0.00,
+  night_rate DECIMAL(12, 2) NOT NULL DEFAULT 0.00,
   UNIQUE KEY uq_user_month (user_id, month),
   CONSTRAINT fk_settings_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

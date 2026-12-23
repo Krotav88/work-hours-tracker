@@ -59,6 +59,7 @@ final class Database
 
         self::ensureColumn('monthly_settings', 'shift_norm_hours', 'DECIMAL(5, 2) NOT NULL DEFAULT 8.00');
         self::ensureColumn('monthly_settings', 'overtime_rate', 'DECIMAL(12, 2) NOT NULL DEFAULT 0.00');
+        self::ensureColumn('monthly_settings', 'night_rate', 'DECIMAL(12, 2) NOT NULL DEFAULT 0.00');
     }
 
     private static function ensureColumn(string $table, string $column, string $definition): void

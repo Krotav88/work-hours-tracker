@@ -1,5 +1,11 @@
 import { useEffect, useState } from 'react';
-import { durationFromTimes, formatDateTitle, formatDuration } from '../utils';
+import {
+  durationFromTimes,
+  formatDateTitle,
+  formatDuration,
+  isNightShift,
+  nightMinutesFromTimes,
+} from '../utils';
 
 export default function LogForm({
   date,
@@ -21,6 +27,10 @@ export default function LogForm({
   }, [date, initial]);
 
   const minutes = durationFromTimes(startTime, endTime);
+  const nightMinutes = minutes ? nightMinutesFromTimes(startTime, endTime) : 0;
+  const dayMinutes = minutes ? minutes - nightMinutes : 0;
+  const overnight = Boolean(minutes && endTime < startTime);
+  const nightShift = Boolean(minutes && isNightShift(startTime));
   const overtimeMinutes = minutes
     ? Math.max(0, minutes - Math.round(Number(shiftNormHours) * 60))
     : 0;
@@ -28,7 +38,7 @@ export default function LogForm({
   async function handleSave(e) {
     e.preventDefault();
     if (!minutes) {
-      setError('Час закінчення має бути пізніше часу початку');
+      setError('Початок і кінець зміни не можуть збігатися');
       return;
     }
     setError('');
@@ -93,10 +103,32 @@ export default function LogForm({
           </div>
         </label>
 
+        {overnight && (
+          <p className="mb-2 text-sm text-[var(--muted)]">
+            Зміна переходить через північ і записується на цю дату.
+          </p>
+        )}
+        {nightShift && (
+          <p className="mb-2 text-sm text-[var(--muted)]">
+            Нічна зміна: початок з 20:00, застосовується нічний коефіцієнт.
+          </p>
+        )}
         <p className="mb-1 text-sm text-[var(--muted)]">
           Тривалість:{' '}
           <span className="font-medium text-[var(--ink)]">
             {minutes ? formatDuration(minutes) : '—'}
+          </span>
+        </p>
+        <p className="mb-1 text-sm text-[var(--muted)]">
+          Денні години:{' '}
+          <span className="font-medium text-[var(--ink)]">
+            {minutes ? formatDuration(dayMinutes) : '—'}
+          </span>
+        </p>
+        <p className="mb-1 text-sm text-[var(--muted)]">
+          Нічні години (початок з 20:00):{' '}
+          <span className="font-medium text-[var(--ink)]">
+            {minutes ? formatDuration(nightMinutes) : '—'}
           </span>
         </p>
         <p className="mb-4 text-sm text-[var(--muted)]">
