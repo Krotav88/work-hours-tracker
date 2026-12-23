@@ -40,6 +40,11 @@ export default function Calendar({ month, logsByDate, onSelectDate }) {
               {log && (
                 <span className="mt-1 block text-[10px] leading-tight text-[var(--accent)] sm:text-xs">
                   {formatDuration(log.durationMinutes)}
+                  {log.overtimeMinutes > 0 && (
+                    <span className="mt-0.5 block text-amber-700">
+                      +{formatDuration(log.overtimeMinutes)}
+                    </span>
+                  )}
                 </span>
               )}
             </button>

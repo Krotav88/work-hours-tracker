@@ -56,6 +56,18 @@ final class Database
                 self::$pdo->exec($statement);
             }
         }
+
+        self::ensureColumn('monthly_settings', 'shift_norm_hours', 'DECIMAL(5, 2) NOT NULL DEFAULT 8.00');
+        self::ensureColumn('monthly_settings', 'overtime_rate', 'DECIMAL(12, 2) NOT NULL DEFAULT 0.00');
+    }
+
+    private static function ensureColumn(string $table, string $column, string $definition): void
+    {
+        $stmt = self::$pdo->prepare('SHOW COLUMNS FROM `' . $table . '` LIKE ?');
+        $stmt->execute([$column]);
+        if (!$stmt->fetch()) {
+            self::$pdo->exec('ALTER TABLE `' . $table . '` ADD COLUMN `' . $column . '` ' . $definition);
+        }
     }
 
     private static function seedAdmin(): void

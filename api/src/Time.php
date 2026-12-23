@@ -50,4 +50,10 @@ final class Time
             'decimal' => round($totalMinutes / 60, 2),
         ];
     }
+
+    public static function overtimeMinutes(int $durationMinutes, float $shiftNormHours): int
+    {
+        $normMinutes = (int) round($shiftNormHours * 60);
+        return max(0, $durationMinutes - $normMinutes);
+    }
 }

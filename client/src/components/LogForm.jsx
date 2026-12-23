@@ -4,6 +4,7 @@ import { durationFromTimes, formatDateTitle, formatDuration } from '../utils';
 export default function LogForm({
   date,
   initial,
+  shiftNormHours = 8,
   onSave,
   onDelete,
   onClose,
@@ -20,6 +21,9 @@ export default function LogForm({
   }, [date, initial]);
 
   const minutes = durationFromTimes(startTime, endTime);
+  const overtimeMinutes = minutes
+    ? Math.max(0, minutes - Math.round(Number(shiftNormHours) * 60))
+    : 0;
 
   async function handleSave(e) {
     e.preventDefault();
@@ -89,10 +93,16 @@ export default function LogForm({
           </div>
         </label>
 
-        <p className="mb-4 text-sm text-[var(--muted)]">
+        <p className="mb-1 text-sm text-[var(--muted)]">
           Тривалість:{' '}
           <span className="font-medium text-[var(--ink)]">
             {minutes ? formatDuration(minutes) : '—'}
+          </span>
+        </p>
+        <p className="mb-4 text-sm text-[var(--muted)]">
+          Понаднормово:{' '}
+          <span className="font-medium text-[var(--ink)]">
+            {minutes ? formatDuration(overtimeMinutes) : '—'}
           </span>
         </p>
 
