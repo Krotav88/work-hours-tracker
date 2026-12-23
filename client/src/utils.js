@@ -80,3 +80,13 @@ export function formatDateTitle(dateStr) {
   const [y, m, d] = dateStr.split('-').map(Number);
   return `${d} ${MONTH_NAMES[m - 1].toLowerCase()} ${y}`;
 }
+
+export function monthStart(month) {
+  return `${month}-01`;
+}
+
+export function monthEnd(month) {
+  const [y, m] = month.split('-').map(Number);
+  const last = new Date(y, m, 0).getDate();
+  return `${month}-${String(last).padStart(2, '0')}`;
+}

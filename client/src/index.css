@@ -40,32 +40,46 @@ body {
   max-width: 100%;
 }
 
-/* iOS Safari: native time inputs ignore width and overflow the sheet */
+/* iOS Safari: native date/time inputs ignore width and overflow */
+input[type='date'],
 input[type='time'] {
+  position: relative;
   display: block;
   width: 100%;
   max-width: 100%;
   min-width: 0;
+  min-height: 3rem;
   box-sizing: border-box;
   -webkit-appearance: none;
   appearance: none;
 }
 
+input[type='date']::-webkit-date-and-time-value,
 input[type='time']::-webkit-date-and-time-value {
+  display: block;
   text-align: left;
   min-width: 0;
+  min-height: 1.25em;
+  line-height: 1.25;
+  margin: 0;
 }
 
+input[type='date']::-webkit-datetime-edit,
 input[type='time']::-webkit-datetime-edit {
+  display: inline-flex;
+  align-items: center;
   padding: 0;
   min-width: 0;
+  height: 100%;
 }
 
+input[type='date']::-webkit-datetime-edit-fields-wrapper,
 input[type='time']::-webkit-datetime-edit-fields-wrapper {
   min-width: 0;
 }
 
-/* Custom clock icon; native iOS indicator is missing or clipped */
+/* Custom icons; native iOS indicator is missing or clipped */
+input[type='date']::-webkit-calendar-picker-indicator,
 input[type='time']::-webkit-calendar-picker-indicator {
   opacity: 0;
   position: absolute;

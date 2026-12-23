@@ -5,8 +5,10 @@ import Layout from '../components/Layout';
 import LogForm from '../components/LogForm';
 import {
   formatMoney,
+  monthEnd,
   monthKey,
   monthLabel,
+  monthStart,
   shiftMonth,
 } from '../utils';
 
@@ -20,6 +22,10 @@ export default function Dashboard() {
   const [error, setError] = useState('');
   const [selectedDate, setSelectedDate] = useState(null);
   const [saving, setSaving] = useState(false);
+  const [fromDate, setFromDate] = useState(() => monthStart(monthKey()));
+  const [toDate, setToDate] = useState(() => monthEnd(monthKey()));
+  const [range, setRange] = useState(null);
+  const [rangeError, setRangeError] = useState('');
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -37,9 +43,28 @@ export default function Dashboard() {
     }
   }, [month]);
 
+  const loadRange = useCallback(async () => {
+    if (!fromDate || !toDate) return;
+    if (fromDate > toDate) {
+      setRangeError('Дата «від» має бути не пізніше дати «до»');
+      return;
+    }
+    setRangeError('');
+    try {
+      const next = await api(`/api/range/${fromDate}/${toDate}`);
+      setRange(next);
+    } catch (err) {
+      setRangeError(err.message);
+    }
+  }, [fromDate, toDate]);
+
   useEffect(() => {
     load();
   }, [load]);
+
+  useEffect(() => {
+    loadRange();
+  }, [loadRange]);
 
   const logsByDate = useMemo(() => {
     const map = {};
@@ -72,6 +97,7 @@ export default function Dashboard() {
         body: JSON.stringify({ month, hourlyRate, shiftNormHours, overtimeRate }),
       });
       await load();
+      await loadRange();
     } catch (err) {
       setError(err.message);
     }
@@ -86,6 +112,7 @@ export default function Dashboard() {
       });
       setSelectedDate(null);
       await load();
+      await loadRange();
     } finally {
       setSaving(false);
     }
@@ -97,6 +124,7 @@ export default function Dashboard() {
       await api(`/api/logs/${date}`, { method: 'DELETE' });
       setSelectedDate(null);
       await load();
+      await loadRange();
     } catch (err) {
       setError(err.message);
     } finally {
@@ -221,6 +249,69 @@ export default function Dashboard() {
         )}
       </section>
 
+      <section className="mb-4 rounded-2xl border border-[var(--line)] bg-white p-4 shadow-sm">
+        <h2 className="mb-3 text-base font-semibold">Підсумок за період</h2>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <label className="block min-w-0">
+            <span className="mb-1 block text-sm font-medium">Від</span>
+            <div className="relative min-w-0">
+              <input
+                type="date"
+                value={fromDate}
+                onChange={(e) => setFromDate(e.target.value)}
+                className="min-h-12 w-full rounded-xl border border-[var(--line)] bg-[var(--bg)] py-2 pl-3 pr-10"
+              />
+              <CalendarIcon />
+            </div>
+          </label>
+          <label className="block min-w-0">
+            <span className="mb-1 block text-sm font-medium">До</span>
+            <div className="relative min-w-0">
+              <input
+                type="date"
+                value={toDate}
+                onChange={(e) => setToDate(e.target.value)}
+                className="min-h-12 w-full rounded-xl border border-[var(--line)] bg-[var(--bg)] py-2 pl-3 pr-10"
+              />
+              <CalendarIcon />
+            </div>
+          </label>
+        </div>
+
+        {rangeError ? (
+          <p className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-[var(--danger)]">{rangeError}</p>
+        ) : !range ? (
+          <p className="mt-4 text-sm text-[var(--muted)]">Завантаження…</p>
+        ) : (
+          <div className="mt-4 space-y-3">
+            <div>
+              <p className="text-sm text-[var(--muted)]">Години за період</p>
+              <p className="text-lg font-semibold">
+                {range?.totals?.label || '0 год 00 хв'}
+                <span className="ml-2 text-sm font-normal text-[var(--muted)]">
+                  ({Number(range?.totals?.decimal || 0).toFixed(2)} год)
+                </span>
+              </p>
+            </div>
+            <div>
+              <p className="text-sm text-[var(--muted)]">Понаднормово за період</p>
+              <p className="text-lg font-semibold">
+                {range?.totals?.overtime?.label || '0 год 00 хв'}
+                <span className="ml-2 text-sm font-normal text-[var(--muted)]">
+                  ({Number(range?.totals?.overtime?.decimal || 0).toFixed(2)} год)
+                </span>
+              </p>
+            </div>
+            <div>
+              <p className="text-sm text-[var(--muted)]">Заробіток за період</p>
+              <p className="text-3xl font-bold tracking-tight text-[var(--accent)]">
+                {formatMoney(range?.totals?.earnings || 0)} грн
+              </p>
+            </div>
+          </div>
+        )}
+      </section>
+
       <Calendar
         month={month}
         logsByDate={logsByDate}
@@ -239,5 +330,21 @@ export default function Dashboard() {
         />
       )}
     </Layout>
+  );
+}
+
+function CalendarIcon() {
+  return (
+    <svg
+      className="pointer-events-none absolute right-3 top-1/2 h-5 w-5 -translate-y-1/2 text-[var(--muted)]"
+      viewBox="0 0 24 24"
+      fill="none"
+      aria-hidden="true"
+    >
+      <rect x="3.75" y="5.25" width="16.5" height="15" rx="2.25" stroke="currentColor" strokeWidth="1.75" />
+      <path d="M3.75 9.75h16.5" stroke="currentColor" strokeWidth="1.75" />
+      <path d="M8 3.75v3" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" />
+      <path d="M16 3.75v3" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" />
+    </svg>
   );
 }

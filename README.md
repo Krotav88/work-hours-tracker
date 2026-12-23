@@ -102,6 +102,7 @@ API: `https://твій-домен/api/health` → `{"ok":true}`.
 | `GET` | `/api/me` | Поточний користувач |
 | `POST` | `/api/change-password` | Зміна пароля |
 | `GET` | `/api/month/:month` | Записи, ставка, норма зміни, понаднормові (`YYYY-MM`) |
+| `GET` | `/api/range/:from/:to` | Години та заробіток за період дат (`YYYY-MM-DD`) |
 | `POST` | `/api/logs` | Створити / оновити день |
 | `DELETE` | `/api/logs/:date` | Видалити день |
 | `POST` | `/api/settings/rate` | Ставка, норма годин у зміну і доплата за понаднормові за місяць |

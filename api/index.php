@@ -144,6 +144,80 @@ try {
         ]);
     }
 
+    if ($method === 'GET' && Router::match('/range/:from/:to', $path, $params)) {
+        $auth = Auth::requireUser(true);
+        $from = $params['from'];
+        $to = $params['to'];
+        if (!Time::isValidDate($from) || !Time::isValidDate($to)) {
+            Response::error('Невірний формат дати (YYYY-MM-DD)');
+        }
+        if ($from > $to) {
+            Response::error('Дата «від» має бути не пізніше дати «до»');
+        }
+
+        $logsStmt = $pdo->prepare(
+            'SELECT id, work_date AS workDate, start_time AS startTime, end_time AS endTime,
+                    duration_minutes AS durationMinutes
+             FROM work_logs
+             WHERE user_id = ? AND work_date >= ? AND work_date <= ?
+             ORDER BY work_date ASC'
+        );
+        $logsStmt->execute([$auth['user']['id'], $from, $to]);
+        $logs = $logsStmt->fetchAll();
+
+        $settingsCache = [];
+        $settingsStmt = $pdo->prepare(
+            'SELECT hourly_rate, shift_norm_hours, overtime_rate
+             FROM monthly_settings WHERE user_id = ? AND month = ?'
+        );
+
+        $totalMinutes = 0;
+        $overtimeTotal = 0;
+        $basePay = 0.0;
+        $overtimePay = 0.0;
+
+        foreach ($logs as &$log) {
+            $log['id'] = (int) $log['id'];
+            $log['durationMinutes'] = (int) $log['durationMinutes'];
+            $monthKey = substr($log['workDate'], 0, 7);
+
+            if (!isset($settingsCache[$monthKey])) {
+                $settingsStmt->execute([$auth['user']['id'], $monthKey]);
+                $rateRow = $settingsStmt->fetch();
+                $settingsCache[$monthKey] = [
+                    'hourlyRate' => $rateRow
+                        ? (float) $rateRow['hourly_rate']
+                        : (float) $auth['user']['defaultHourlyRate'],
+                    'shiftNormHours' => $rateRow ? (float) $rateRow['shift_norm_hours'] : 8.0,
+                    'overtimeRate' => $rateRow ? (float) $rateRow['overtime_rate'] : 0.0,
+                ];
+            }
+
+            $settings = $settingsCache[$monthKey];
+            $otMinutes = Time::overtimeMinutes($log['durationMinutes'], $settings['shiftNormHours']);
+            $log['overtimeMinutes'] = $otMinutes;
+            $totalMinutes += $log['durationMinutes'];
+            $overtimeTotal += $otMinutes;
+            $basePay += ($log['durationMinutes'] / 60) * $settings['hourlyRate'];
+            $overtimePay += ($otMinutes / 60) * $settings['overtimeRate'];
+        }
+        unset($log);
+
+        $totals = Time::formatHoursParts($totalMinutes);
+        $overtime = Time::formatHoursParts($overtimeTotal);
+        $totals['overtime'] = $overtime;
+        $totals['basePay'] = round($basePay, 2);
+        $totals['overtimePay'] = round($overtimePay, 2);
+        $totals['earnings'] = round($basePay + $overtimePay, 2);
+
+        Response::json([
+            'from' => $from,
+            'to' => $to,
+            'logs' => $logs,
+            'totals' => $totals,
+        ]);
+    }
+
     if ($method === 'POST' && $path === '/logs') {
         $auth = Auth::requireUser(true);
         $date = $body['date'] ?? null;
